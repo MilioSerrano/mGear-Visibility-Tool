@@ -12,6 +12,7 @@ receiving separate toggles unless both are explicitly placed in one subcategory.
 
 from __future__ import print_function
 
+import datetime
 import json
 import os
 import re
@@ -1239,6 +1240,54 @@ class VisibilityOrganizer(QtWidgets.QDialog):
             pass
         return os.path.expanduser("~")
 
+    def _create_rotating_backup(self, path, max_backups=10):
+        """Save a timestamped backup in backups/ when content differs from the latest backup."""
+        if not os.path.isfile(path):
+            return
+        parent_dir = os.path.dirname(path)
+        stem = os.path.splitext(os.path.basename(path))[0]
+        backups_dir = os.path.join(parent_dir, "backups")
+        if not os.path.isdir(backups_dir):
+            os.makedirs(backups_dir)
+
+        existing = sorted(
+            (
+                os.path.join(backups_dir, name)
+                for name in os.listdir(backups_dir)
+                if name.startswith(stem + "_") and name.endswith(".json")
+            ),
+            reverse=True,
+        )
+        if existing:
+            try:
+                with open(path, "rb") as cur, open(existing[0], "rb") as prev:
+                    if cur.read() == prev.read():
+                        return
+            except OSError:
+                pass
+
+        stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        stamped_path = os.path.join(backups_dir, "{}_{}.json".format(stem, stamp))
+        counter = 1
+        while os.path.exists(stamped_path):
+            stamped_path = os.path.join(backups_dir, "{}_{}_{}.json".format(stem, stamp, counter))
+            counter += 1
+        shutil.copy2(path, stamped_path)
+
+        all_backups = sorted(
+            (
+                os.path.join(backups_dir, name)
+                for name in os.listdir(backups_dir)
+                if name.startswith(stem + "_") and name.endswith(".json")
+            ),
+            reverse=True,
+        )
+        for old_path in all_backups[max_backups:]:
+            try:
+                os.remove(old_path)
+            except OSError:
+                pass
+
     def _write_layout_json(self, reason="Exported", force=False, path=None):
         if not force and not self._layout_dirty:
             return False
@@ -1246,6 +1295,11 @@ class VisibilityOrganizer(QtWidgets.QDialog):
             if not self.data_centric_checkbox.isChecked():
                 return False
             path = os.path.join(_visibility_data_folder(), "visibility_options.json")
+        layout_data = self._layout_data()
+        if reason != "Exported" and not layout_data.get("rows") and os.path.isfile(path):
+            self._layout_dirty = False
+            print("[mGear Visibility Tool] Skipped {} of empty layout to preserve existing file.".format(reason.lower()))
+            return False
         backup_path = path + ".bak"
         try:
             parent_dir = os.path.dirname(path)
@@ -1254,10 +1308,11 @@ class VisibilityOrganizer(QtWidgets.QDialog):
             if os.path.isfile(path):
                 try:
                     shutil.copy2(path, backup_path)
+                    self._create_rotating_backup(path, max_backups=10)
                 except Exception as error:
                     print("[mGear Visibility Tool] Could not create JSON backup: {}".format(error))
             with open(path, "w") as stream:
-                json.dump(self._layout_data(), stream, indent=2)
+                json.dump(layout_data, stream, indent=2)
             self._layout_dirty = False
             print("[mGear Visibility Tool] {} visibility layout: {}".format(reason, path))
             return True
@@ -1266,8 +1321,8 @@ class VisibilityOrganizer(QtWidgets.QDialog):
             return False
 
     def closeEvent(self, event):
-        if self.data_centric_checkbox.isChecked():
-            self._write_layout_json(reason="Saved on close", force=True)
+        if self.data_centric_checkbox.isChecked() and self._layout_dirty:
+            self._write_layout_json(reason="Saved on close")
         self._window_settings.setValue("windowGeometry", self.saveGeometry())
         self._window_settings.setValue("splitterState", self.main_splitter.saveState())
         self._window_settings.sync()
