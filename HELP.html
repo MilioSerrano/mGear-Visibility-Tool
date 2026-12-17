@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mGear Visibility Tool — Help</title>
+<style>
+:root {
+  --bg: #2b2b2b;
+  --surface: #373737;
+  --card: #404040;
+  --text: #eeeeee;
+  --muted: #b0b0b0;
+  --accent: #5285a6;
+  --accent-hi: #6cc2e2;
+  --border: #4d4d4d;
+  --code-bg: #232323;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 32px 20px 48px;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.6 "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+}
+.wrap {
+  max-width: 880px;
+  margin: 0 auto;
+}
+header.hero {
+  background: linear-gradient(180deg, #333333 0%, #3d3d3d 100%);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 24px 28px 20px;
+  text-align: center;
+  margin-bottom: 28px;
+}
+header.hero img {
+  max-width: 440px;
+  width: 100%;
+  height: auto;
+  display: block;
+  margin: 0 auto 10px;
+}
+header.hero p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+h2 {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--accent-hi);
+  margin: 28px 0 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+p { margin: 8px 0 12px; }
+ul, ol { margin: 8px 0 14px; padding-left: 22px; }
+li { margin: 6px 0; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 12px;
+  margin: 12px 0 16px;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+}
+.card h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: #ffffff;
+}
+.card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+code, pre {
+  font: 12.5px/1.55 Consolas, "Cascadia Code", monospace;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: #e6e6e6;
+}
+code {
+  padding: 1px 6px;
+}
+pre {
+  padding: 12px 14px;
+  overflow-x: auto;
+  margin: 10px 0 14px;
+}
+pre code {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.kbd {
+  display: inline-block;
+  padding: 1px 7px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #4b4b4b;
+  border: 1px solid #222;
+  border-radius: 4px;
+  color: #fff;
+}
+.note {
+  background: var(--surface);
+  border-left: 3px solid var(--accent-hi);
+  border-radius: 0 6px 6px 0;
+  padding: 10px 14px;
+  margin: 14px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0 16px;
+  background: var(--surface);
+  border-radius: 6px;
+  overflow: hidden;
+}
+th, td {
+  border: 1px solid var(--border);
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 13px;
+}
+th {
+  background: #313131;
+  color: var(--accent-hi);
+  font-weight: 600;
+}
+footer {
+  text-align: center;
+  color: #7d7d7d;
+  font-size: 12px;
+  margin-top: 36px;
+  padding-top: 14px;
+  border-top: 1px solid #3a3a3a;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <img src="icons/mGearVisibilityTool_splash.png" alt="mGear Visibility Tool">
+    <p>A Maya utility for arranging mGear rig controls and geometry into ordered visibility categories, saving layouts as JSON, and applying toggles to a rig as a post-process.</p>
+  </header>
+
+  <h2>Install &amp; Launch</h2>
+  <ol>
+    <li>Drag <code>install_mGearVisibilityTool.py</code> into Maya's viewport from any folder.</li>
+    <li>The installer sets up a Maya module (<code>modules/mGearVisibilityTool.mod</code>) with an auto-load plug-in (<code>mGearVisibilityTool_menu.py</code>), adds <b>Visibility Tool</b> under <b>mGear &gt; Shifter</b>, creates a <b>mGear Visibility</b> shelf button, and opens the organizer without modifying <code>userSetup.py</code>.</li>
+    <li>Drag <code>install_mGearVisibilityTool.py</code> into Maya again anytime to <b>Reinstall</b> or <b>Uninstall</b>.</li>
+  </ol>
+  <p>You can also run it directly from any folder without installing by adding it to <code>sys.path</code> in Maya's Script Editor:</p>
+  <pre><code>import importlib
+import sys
+
+tool_folder = r"X:\My Drive\3D Software\Maya Plugins-Scripts\_myScripts\VisibilityTool"
+if tool_folder not in sys.path:
+    sys.path.insert(0, tool_folder)
+
+mgear_visibility_tool = importlib.import_module("mgear_visibility_tool")
+importlib.reload(mgear_visibility_tool)
+mgear_visibility_tool.show()</code></pre>
+  <div class="note">Supports Maya 2022+ (PySide2 and PySide6) with no external packages. Custom presets in <code>presets/</code> are preserved across reinstalls. Keep <code>standalone_visibility_template.txt</code> beside <code>mgear_visibility_tool.py</code> so <b>Export Custom Step</b> can generate standalone scripts.</div>
+
+  <h2>Workflow</h2>
+  <ol>
+    <li><b>Set Visibility Host</b> — Confirm the host is <code>visibilityUI_C0_ctl</code>, or select the desired node in Maya and click <span class="kbd">Use Selected</span>.</li>
+    <li><b>Scan Scene &amp; Auto-Populate</b> — Click <span class="kbd">Scan Scene</span> to find controls in <code>*_controllers_grp</code> object sets connected through an mGear rig's <code>rigGroups</code> attribute (nested control sets included; unrelated NURBS ignored). Click <span class="kbd">Auto-Populate</span> to scan the scene, load a starting preset if no categories exist yet, and smartly draft controls into shared-toggle subcategories (such as <code>Neck FK</code>, <code>Neck IK</code>, <code>Eyes Aim</code>, <code>Legs Extras Left</code>/<code>Right</code>, <code>Fingers Left</code>/<code>Right</code>, and <code>Head</code> subgroups like <code>Horns</code>, <code>Jaw</code>, <code>Mouth</code>, and <code>Eyes</code>). UI controls (<code>Head UI</code>, <code>Spine UI</code>, <code>Arm UI</code>, etc.) are placed in their matching categories as individual attributes, and <code>World</code>/<code>Global</code>/<code>Local</code>/<code>Visibility</code> go into <code>Misc</code>. Arm/leg FK, IK, and pole-vector (<code>upv</code>) controls, <code>tweak</code> controls, and any controls whose visibility is already driven by mGear are skipped automatically. Select geometry or other scene nodes in Maya and click <span class="kbd">Add Maya Selection</span> to include them. Toggle <span class="kbd">Selection Only</span> beside the filter to show only controls currently selected in Maya, or click <span class="kbd">Clear</span> to restore the full list.</li>
+    <li><b>Presets</b> — Click <span class="kbd">Preset Manager</span> to load built-in layouts (Biped, Quadruped, Creature, Facial, Prop), save custom presets, import/export preset JSON, or delete custom presets. Loading replaces the current layout after confirmation.</li>
+    <li><b>Organize Sections, Categories &amp; Subcategories</b> —
+      <ul>
+        <li>Select a section (such as <b>Geometry</b> or <b>Controls</b>) to add scene objects directly for individual toggles, or add categories and nested subcategories beneath it.</li>
+        <li>Select an existing subcategory before clicking <span class="kbd">Add Selected</span> (from the list) or <span class="kbd">Add Maya Selection</span> (from the viewport) to place items inside it.</li>
+        <li>Double-click a control row in the layout to edit its display label without renaming the Maya node.</li>
+        <li>Click <span class="kbd">Category from Selection</span> to create a guessed subcategory (when a category is selected), add to a selected subcategory, or create a one-toggle category under a selected section. Use the name field to override the guessed name.</li>
+        <li>Select a category or subcategory labeled with <code>Right</code> or <code>Left</code> and click <span class="kbd">Duplicate Symmetry</span> to mirror the label and swap side tokens (e.g. <code>arm_R0_fk0_ctl</code> &harr; <code>arm_L0_fk0_ctl</code>) against the rig.</li>
+        <li>Click <span class="kbd">Clear Layout</span> to wipe all sections, categories, and controls (after confirmation) and start from scratch.</li>
+      </ul>
+    </li>
+    <li><b>Save &amp; Data Centric</b> — The tool starts empty by default. When <b>Data Centric</b> is unchecked (default), <span class="kbd">Import JSON</span>, <span class="kbd">Export JSON</span>, and <span class="kbd">Export Custom Step</span> prompt you to choose a file location. When <b>Data Centric</b> is checked, they connect to the active Data Centric rig folder configured by the <b>mGear Rigging Toolkit</b> (<code>storedName</code> / <code>MGEAR_SHIFTER_CUSTOMSTEP_PATH</code>, falling back to your Maya project workspace if the toolkit isn't used), automatically reading/writing <code>data/visibility/visibility_options.json</code> and <code>scripts/post/importVisibilityOptions.py</code>, auto-loading on open, and autosaving on edits and close. Existing files are backed up with <code>.bak</code> before overwriting.</li>
+    <li><b>Apply to Rig</b> — Click <span class="kbd">Apply to Rig</span> to create channel-box enum headings for sections, categories, nested parent subcategories, and separators, along with boolean visibility attributes connected to each control's shape visibility.</li>
+  </ol>
+
+  <h2>Toggle Options</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>One Toggle</h3>
+      <p>On a category, chooses between one shared boolean for all direct objects or individual booleans per object. Geometry categories default to one shared attribute. Leaf subcategories always get one shared boolean (even when empty).</p>
+    </div>
+    <div class="card">
+      <h3>Keyable</h3>
+      <p>Controls whether toggles are keyable or display-only in the Channel Box. Set at the section, category, subcategory, or individual direct-object level.</p>
+    </div>
+    <div class="card">
+      <h3>Default On</h3>
+      <p>Sets each visibility toggle's initial boolean value (on by default). Grouped toggles use the category/subcategory checkbox; individual toggles use their control-row checkbox.</p>
+    </div>
+    <div class="card">
+      <h3>Symmetry Handling</h3>
+      <p>Left and right controls remain separate unless both are explicitly placed into the same subcategory. Individual toggle names display <code>Left</code> or <code>Right</code>.</p>
+    </div>
+  </div>
+
+  <div class="note">Each <b>Apply to Rig</b> run disconnects and rebuilds the visibility attributes tracked by the tool's hidden registry on the host (and cleans up legacy <code>ctlvisibility*</code> / <code>vis_*</code> attributes on first upgrade). Replaced incoming shape-visibility connections and missing controls are reported in the Script Editor.</div>
+
+  <h2>Apply from a Script &amp; Custom Steps</h2>
+  <p>Apply an exported layout in an mGear post custom step or batch script without opening the UI:</p>
+  <pre><code>import importlib
+import sys
+
+tool_folder = r"X:\My Drive\3D Software\Maya Plugins-Scripts\_myScripts\VisibilityTool"
+if tool_folder not in sys.path:
+    sys.path.insert(0, tool_folder)
+
+import mgear_visibility_tool
+importlib.reload(mgear_visibility_tool)
+
+result = mgear_visibility_tool.apply_layout_from_json(
+    r"A:/mGear/Build/Reptilian v2.0/data/visibility/visibility_options.json"
+)
+if not result.get("ok"):
+    raise RuntimeError(result.get("message", "Visibility layout failed."))</code></pre>
+  <p>You can also pass a dictionary directly with <code>apply_layout(layout_dict, host=None)</code>, setting <code>keyable: true</code> or <code>keyable: false</code> on any category or subcategory.</p>
+  <p>To rebuild visibility on machines without this tool installed, click <span class="kbd">Export Custom Step</span>. When <b>Data Centric</b> is checked, it writes a self-contained <code>scripts/post/importVisibilityOptions.py</code> in the active rig folder (backing up any existing file as <code>.bak</code>); when unchecked, it prompts where to save the <code>.py</code> file. The generated script imports only <code>maya.cmds</code> and embeds the full layout.</p>
+
+  <h2>JSON Format &amp; Storage</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Item</th>
+        <th>Details</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><b>Layout Path</b></td>
+        <td>When <b>Data Centric</b> is unchecked, you choose the JSON/Python path via file dialog. When <b>Data Centric</b> is checked, the active Data Centric rig folder is supplied by the <b>mGear Rigging Toolkit</b> (via Maya's <code>storedName</code> optionVar and <code>MGEAR_SHIFTER_CUSTOMSTEP_PATH</code>, with a fallback to the current Maya project workspace), storing layouts at <code>&lt;working folder&gt;/data/visibility/visibility_options.json</code>.</td>
+      </tr>
+      <tr>
+        <td><b>Structure</b></td>
+        <td>Stores <code>host</code> and an ordered <code>rows</code> list of sections, categories (with recursively nested subcategories), and separators.</td>
+      </tr>
+      <tr>
+        <td><b>Control Records</b></td>
+        <td>Stores Maya full DAG path and display label separately. Older plain-path JSON files are still supported, and changed DAG paths resolve automatically to a unique matching transform.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <footer>mGear Visibility Tool &mdash; Autodesk Maya Utility</footer>
+</div>
+</body>
+</html>

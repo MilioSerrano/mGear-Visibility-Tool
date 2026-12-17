@@ -1,0 +1,378 @@
+"""Generated mGear visibility custom step.
+
+This file embeds its layout and only depends on maya.cmds. It does not import
+mgear_visibility_tool or read a separate JSON file.
+"""
+
+import json
+import re
+
+import maya.cmds as cmds
+
+
+LAYOUT = __LAYOUT_DATA__
+OWNED_ATTRS_ATTR = "mgearVisibilityOrganizerOwnedAttrs"
+
+
+def _clean_name(value):
+    value = re.sub(r"[^A-Za-z0-9_]", "_", str(value).strip())
+    value = re.sub(r"_+", "_", value).strip("_") or "category"
+    if value[0].isdigit():
+        value = "vis_" + value
+    return value
+
+
+def _leaf(node):
+    return str(node).rsplit("|", 1)[-1]
+
+
+def _control_path(control):
+    return str(control.get("path", "")) if isinstance(control, dict) else str(control)
+
+
+def _control_label(control):
+    return str(control.get("label", "")).strip() if isinstance(control, dict) else ""
+
+
+def _control_keyable(control, default=False):
+    return bool(control.get("keyable", default)) if isinstance(control, dict) else bool(default)
+
+
+def _control_default_on(control, default=True):
+    return bool(control.get("default_on", default)) if isinstance(control, dict) else bool(default)
+
+
+def _resolve_transform(node):
+    node = str(node).split(".", 1)[0]
+    if not node or not cmds.objExists(node):
+        return None
+    try:
+        node_type = cmds.nodeType(node)
+    except Exception:
+        return None
+    if node_type == "transform":
+        matches = cmds.ls(node, long=True) or []
+        return matches[0] if matches else node
+    parents = cmds.listRelatives(node, parent=True, fullPath=True) or []
+    if parents and cmds.nodeType(parents[0]) == "transform":
+        return parents[0]
+    return None
+
+
+def _resolve_scene_object(node):
+    exact = _resolve_transform(node)
+    if exact:
+        return exact
+    wanted = _leaf(str(node).split(".", 1)[0]).rsplit(":", 1)[-1]
+    matches = []
+    for candidate in cmds.ls(type="transform", long=True) or []:
+        leaf = _leaf(candidate).rsplit(":", 1)[-1]
+        if leaf == wanted:
+            matches.append(candidate)
+    return matches[0] if len(matches) == 1 else None
+
+
+def _next_attr(host, base, used):
+    attr = base
+    suffix = 2
+    while attr in used or cmds.attributeQuery(attr, node=host, exists=True):
+        attr = "{}_{}".format(base, suffix)
+        suffix += 1
+    used.add(attr)
+    return attr
+
+
+def _clear_owned_attrs(host, report):
+    plug = "{}.{}".format(host, OWNED_ATTRS_ATTR)
+    if not cmds.attributeQuery(OWNED_ATTRS_ATTR, node=host, exists=True):
+        return []
+    try:
+        managed = json.loads(cmds.getAttr(plug) or "[]")
+        if not isinstance(managed, list):
+            managed = []
+    except Exception:
+        managed = []
+    remaining = []
+    for attr in sorted(set(str(name) for name in managed)):
+        if attr == OWNED_ATTRS_ATTR or not cmds.attributeQuery(attr, node=host, exists=True):
+            continue
+        attr_plug = "{}.{}".format(host, attr)
+        try:
+            if cmds.getAttr(attr_plug, lock=True):
+                cmds.setAttr(attr_plug, lock=False)
+            incoming = cmds.listConnections(
+                attr_plug, source=True, destination=False, plugs=True
+            ) or []
+            outgoing = cmds.listConnections(
+                attr_plug, source=False, destination=True, plugs=True
+            ) or []
+            for source in incoming:
+                if cmds.isConnected(source, attr_plug):
+                    cmds.disconnectAttr(source, attr_plug)
+            for destination in outgoing:
+                if cmds.isConnected(attr_plug, destination):
+                    cmds.disconnectAttr(attr_plug, destination)
+            cmds.deleteAttr(attr_plug)
+            report.append("Removed previous visibility attribute {}".format(attr))
+        except Exception as error:
+            remaining.append(attr)
+            report.append("Could not remove previous visibility attribute {}: {}".format(attr, error))
+    return remaining
+
+
+def _store_owned_attrs(host, baseline, remaining, report):
+    try:
+        current = set(cmds.listAttr(host, userDefined=True) or [])
+        created = current - set(baseline) - {OWNED_ATTRS_ATTR}
+        managed = sorted(set(remaining) | created)
+        plug = "{}.{}".format(host, OWNED_ATTRS_ATTR)
+        if not cmds.attributeQuery(OWNED_ATTRS_ATTR, node=host, exists=True):
+            cmds.addAttr(host, longName=OWNED_ATTRS_ATTR, dataType="string", hidden=True)
+        cmds.setAttr(plug, json.dumps(managed), type="string")
+    except Exception as error:
+        report.append("Could not record managed visibility attributes: {}".format(error))
+
+
+def _ensure_header(host, attr, nice_name, enum_label, report):
+    plug = "{}.{}".format(host, attr)
+    if not cmds.attributeQuery(attr, node=host, exists=True):
+        cmds.addAttr(host, longName=attr, niceName=nice_name,
+                     attributeType="enum", enumName=enum_label)
+        report.append("Created channel-box heading {}".format(nice_name))
+    elif cmds.getAttr(plug, type=True) != "enum":
+        report.append("Skipped heading {}: existing attribute is not an enum".format(attr))
+        return
+    else:
+        try:
+            cmds.addAttr(host, edit=True, longName=attr,
+                         niceName=nice_name, enumName=enum_label)
+        except Exception as error:
+            report.append("Could not update channel-box heading {}: {}".format(attr, error))
+    cmds.setAttr(plug, keyable=False, channelBox=True)
+
+
+def _ensure_toggle(host, attr, nice_name, keyable, default_on, report):
+    plug = "{}.{}".format(host, attr)
+    if not cmds.attributeQuery(attr, node=host, exists=True):
+        cmds.addAttr(host, longName=attr, niceName=nice_name,
+                     attributeType="bool", defaultValue=bool(default_on), keyable=keyable)
+        report.append("Created visibility toggle {}".format(nice_name))
+    elif cmds.getAttr(plug, type=True) != "bool":
+        report.append("Skipped {}: existing attribute is not boolean".format(attr))
+        return False
+    else:
+        try:
+            cmds.addAttr(host, edit=True, longName=attr, niceName=nice_name)
+        except Exception:
+            pass
+    cmds.setAttr(plug, bool(default_on))
+    cmds.setAttr(plug, keyable=keyable, channelBox=not keyable)
+    return True
+
+
+def _connect_visibility(source, control, report):
+    shapes = cmds.listRelatives(control, shapes=True, fullPath=True) or []
+    if not shapes:
+        shapes = cmds.listRelatives(
+            control, allDescendents=True, shapes=True, fullPath=True
+        ) or []
+    destinations = ["{}.visibility".format(shape) for shape in shapes]
+    if not destinations:
+        destinations = ["{}.visibility".format(control)]
+    for destination in destinations:
+        if not cmds.objExists(destination) or cmds.isConnected(source, destination):
+            continue
+        incoming = cmds.listConnections(
+            destination, source=True, destination=False, plugs=True
+        ) or []
+        try:
+            cmds.connectAttr(source, destination, force=True)
+            if incoming:
+                report.append("Replaced {} input on {}".format(", ".join(incoming), destination))
+            else:
+                report.append("Connected {} -> {}".format(source, destination))
+        except Exception as error:
+            report.append("Could not connect {}: {}".format(destination, error))
+
+
+def _visibility_label(control):
+    name = _leaf(control).rsplit(":", 1)[-1]
+    if name.endswith("_ctl"):
+        name = name[:-4]
+    tokens = []
+    for token in name.split("_"):
+        if not token:
+            continue
+        if re.match(r"^L\d+$", token):
+            tokens.append("Left")
+        elif re.match(r"^R\d+$", token):
+            tokens.append("Right")
+        elif re.match(r"^C\d+$", token):
+            continue
+        else:
+            tokens.append(token)
+    return " ".join(token[:1].upper() + token[1:] for token in tokens) or name
+
+
+def _apply_group(host, label, base_attr, controls, keyable, used, assigned,
+                 report, default_on=True):
+    objects = []
+    for original in controls:
+        path = _control_path(original)
+        control = _resolve_scene_object(path)
+        if not control:
+            report.append("Missing or ambiguous control: {}".format(path))
+        elif control not in objects:
+            objects.append(control)
+    objects = [obj for obj in objects if obj not in assigned]
+    attr = _next_attr(host, base_attr, used)
+    if not _ensure_toggle(host, attr, label, keyable, default_on, report):
+        return 0
+    source = "{}.{}".format(host, attr)
+    for obj in objects:
+        _connect_visibility(source, obj, report)
+        assigned.add(obj)
+    return 1
+
+
+def _apply_subcategory(host, category_name, data, used, assigned, report, parent_names=None):
+    if parent_names is None:
+        parent_names = [category_name]
+    name = data.get("name", "Subcategory")
+    names = parent_names + [name]
+    controls = data.get("controls", [])
+    children = data.get("subcategories", [])
+    if children:
+        attr = _next_attr(
+            host, "vis_header_" + _clean_name("_".join(names)).lower(), used
+        )
+        _ensure_header(
+            host, attr, "_{}_".format(_clean_name(name).upper()), "____________", report
+        )
+        count = 0
+        if controls:
+            count += _apply_group(
+                host, "{} Controls".format(name),
+                "vis_" + _clean_name("_".join(names + ["controls"])),
+                controls, bool(data.get("keyable", False)), used, assigned, report,
+                default_on=bool(data.get("default_on", True)),
+            )
+        for child in children:
+            count += _apply_subcategory(
+                host, category_name, child, used, assigned, report, parent_names=names
+            )
+        return count
+    return _apply_group(
+        host, name, "vis_" + _clean_name("_".join(names)), controls,
+        bool(data.get("keyable", False)), used, assigned, report,
+        default_on=bool(data.get("default_on", True)),
+    )
+
+
+def apply_visibility_layout(layout):
+    host = layout.get("host") or "visibilityUI_C0_ctl"
+    if not cmds.objExists(host):
+        message = "Visibility host does not exist: {}".format(host)
+        cmds.warning("[mGear Visibility Tool] " + message)
+        return {"ok": False, "message": message, "details": []}
+    report = []
+    remaining = _clear_owned_attrs(host, report)
+    baseline = set(cmds.listAttr(host, userDefined=True) or [])
+    used = set()
+    assigned = set()
+    toggle_count = 0
+    separator_index = 0
+
+    for row in layout.get("rows", []):
+        row_type = row.get("type")
+        if row_type == "separator":
+            separator_index += 1
+            attr = _next_attr(host, "ctlvisibility_{:02d}".format(separator_index), used)
+            _ensure_header(host, attr, "____________", "____________", report)
+            continue
+        if row_type == "section":
+            name = row.get("name", "Section")
+            attr = _next_attr(host, "vis_section_" + _clean_name(name).lower(), used)
+            _ensure_header(host, attr, "_{}_".format(_clean_name(name).upper()), name, report)
+            for original in row.get("controls", []):
+                path = _control_path(original)
+                control = _resolve_scene_object(path)
+                if not control:
+                    report.append("Missing or ambiguous control: {}".format(path))
+                    continue
+                if control in assigned:
+                    continue
+                label = _control_label(original) or _visibility_label(control)
+                base = "vis_" + _clean_name(
+                    _leaf(control).rsplit(":", 1)[-1].replace("_ctl", "")
+                )
+                toggle_count += _apply_group(
+                    host, label, base, [control],
+                    _control_keyable(original, row.get("keyable", False)),
+                    used, assigned, report,
+                    default_on=_control_default_on(original, row.get("default_on", True)),
+                )
+            continue
+        if row_type != "category":
+            continue
+
+        name = row.get("name", "Category")
+        grouped = bool(row.get(
+            "group_controls", str(row.get("section", "")).strip().lower() == "geometry"
+        ))
+        geometry_group_toggle = (
+            str(row.get("section", "")).strip().lower() == "geometry"
+            and grouped and bool(row.get("controls"))
+        )
+        if not geometry_group_toggle:
+            attr = _next_attr(host, "vis_category_" + _clean_name(name).lower(), used)
+            _ensure_header(
+                host, attr, "_{}_".format(_clean_name(name).upper()), "____________", report
+            )
+        if row.get("controls"):
+            if grouped:
+                toggle_count += _apply_group(
+                    host, name, "vis_" + _clean_name(name).lower(), row["controls"],
+                    bool(row.get("keyable", layout.get("keyable", False))),
+                    used, assigned, report, default_on=bool(row.get("default_on", True)),
+                )
+            else:
+                for original in row["controls"]:
+                    path = _control_path(original)
+                    control = _resolve_scene_object(path)
+                    if not control:
+                        report.append("Missing or ambiguous control: {}".format(path))
+                        continue
+                    if control in assigned:
+                        continue
+                    label = _control_label(original) or _visibility_label(control)
+                    base = "vis_" + _clean_name(
+                        _leaf(control).rsplit(":", 1)[-1].replace("_ctl", "")
+                    )
+                    toggle_count += _apply_group(
+                        host, label, base, [control],
+                        _control_keyable(original, row.get("keyable", layout.get("keyable", False))),
+                        used, assigned, report,
+                        default_on=_control_default_on(original, row.get("default_on", True)),
+                    )
+        for subcategory in row.get("subcategories", []):
+            toggle_count += _apply_subcategory(
+                host, name, subcategory, used, assigned, report
+            )
+
+    _store_owned_attrs(host, baseline, remaining, report)
+    issues = [message for message in report if message.startswith((
+        "Missing", "No shapes", "No shape", "Skipped", "Could not"
+    ))]
+    summary = "Applied {} categories; processed {} toggles; {} issues.".format(
+        sum(row.get("type") == "category" for row in layout.get("rows", [])),
+        toggle_count, len(issues),
+    )
+    print("[mGear Visibility Tool] Standalone custom step: " + summary)
+    for message in issues:
+        print("[mGear Visibility Tool] " + message)
+    return {"ok": True, "message": summary, "toggles_processed": toggle_count,
+            "issues": issues, "details": report}
+
+
+RESULT = apply_visibility_layout(LAYOUT)
