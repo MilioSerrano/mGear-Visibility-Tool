@@ -9,7 +9,7 @@ A Maya utility for arranging mGear rig controls and geometry into ordered visibi
 ## Install & Launch
 
 1. Drag `install_mGearVisibilityTool.py` into Maya's viewport from any folder.
-2. The installer sets up a Maya module (`modules/mGearVisibilityTool.mod`) with an auto-load plug-in (`mGearVisibilityTool_menu.py`), adds **Visibility Tool** under **mGear > Shifter**, creates a **mGear Visibility** shelf button, and opens the organizer without modifying `userSetup.py`.
+2. The installer sets up a Maya module (`modules/mGearVisibilityTool.mod`) with an auto-load plug-in (`mGearVisibilityTool_menu.py`), adds **Visibility Tool** under **mGear > Shifter**, and creates a **mGear Visibility** shelf button without modifying `userSetup.py`.
 3. Drag `install_mGearVisibilityTool.py` into Maya again anytime to **Reinstall** or **Uninstall**.
 
 You can also run it directly from any folder without installing by adding it to `sys.path` in Maya's Script Editor:

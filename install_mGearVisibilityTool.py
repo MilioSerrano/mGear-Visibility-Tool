@@ -479,7 +479,6 @@ def install_tool(
     try:
         mod = importlib.import_module(MODULE_NAME)
         importlib.reload(mod)
-        mod.show()
     except Exception:
         traceback.print_exc()
 
