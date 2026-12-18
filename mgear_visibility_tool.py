@@ -3069,14 +3069,27 @@ _WINDOW = None
 
 
 def show():
-    """Show the visibility organizer window."""
+    """Show the visibility organizer window, ensuring only one instance exists."""
     global _WINDOW
     try:
-        if _WINDOW:
-            _WINDOW.close()
-            _WINDOW.deleteLater()
+        if _WINDOW is not None and _WINDOW.isVisible():
+            _WINDOW.showNormal()
+            _WINDOW.raise_()
+            _WINDOW.activateWindow()
+            return _WINDOW
     except RuntimeError:
-        pass
+        _WINDOW = None
+
+    app = QtWidgets.QApplication.instance()
+    if app is not None:
+        for widget in app.topLevelWidgets():
+            if widget.objectName() == WINDOW_OBJECT:
+                try:
+                    widget.close()
+                    widget.deleteLater()
+                except Exception:
+                    pass
+
     _WINDOW = VisibilityOrganizer()
     _WINDOW.show()
     _WINDOW.raise_()
